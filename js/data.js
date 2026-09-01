@@ -11,7 +11,7 @@ const CONFIG = {
   /* Versión del tablero. Aparece al pie del panel lateral y en la consola
      del navegador: sirve para comprobar de un vistazo que no se está
      ejecutando una copia antigua guardada en la caché.                    */
-  version: '1.5',
+  version: '1.7',
 
   /* ── ✏️ EDITAR · MARCA ───────────────────────────────────────────────────
      Nombre de tu consultora, títulos del encabezado y logo.               */
@@ -30,7 +30,11 @@ const CONFIG = {
     provincias: 'data/provincias.geojson',
     cantones:   'data/cantones.geojson',
     parroquias: 'data/parroquias.geojson',   // opcional: si no existe, se ignora
-    excel:      'data/preinscritos.xlsx'     // cambia el nombre si es distinto
+    excel:      'data/preinscritos.xlsx',    // cambia el nombre si es distinto
+    /* Resultados de la elección de 2023, ya agregados por cantón.
+       Se genera con preparar_resultados.py a partir del TSV original.
+       Si el archivo no está, el tablero funciona igual sin ese bloque.   */
+    resultados: 'data/resultados2023.json'
   },
 
   /* ── ✏️ EDITAR · PROPIEDADES DEL GEOJSON ─────────────────────────────────
@@ -727,6 +731,107 @@ function colorDe(valor, clases, dignidad) {
   const idx = Math.min(p.rampa.length - 1,
     Math.round(i * (p.rampa.length - 1) / Math.max(n - 1, 1)));
   return p.rampa[idx];
+}
+
+
+/* ============================================================================
+   RESULTADOS ELECTORALES 2023
+   Base independiente de la de preinscritos. Contiene solo el año 2023: el
+   filtrado por año se hace al preparar el archivo (preparar_resultados.py),
+   de modo que ningún otro año llega siquiera al navegador.
+   ========================================================================== */
+
+const RESULTADOS = {
+  disponible: false,
+  anio: null,
+  etiquetas: {},          // PREFECTOS → 'Prefecto', ALCALDES → 'Alcalde'
+  registros: {}           // dignidad → [{provK, cantK, candidato, op, votos}]
+};
+
+/**
+ * Carga los resultados ya agregados por cantón.
+ * Es opcional: si el archivo falta, el tablero sigue funcionando sin el
+ * bloque de resultados.
+ */
+async function cargarResultados() {
+  if (RESULTADOS.disponible) return true;
+  try {
+    const r = await fetch(CONFIG.archivos.resultados, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+
+    /* Los nombres largos viajan en tablas aparte y los registros solo llevan
+       índices: así el archivo pesa una fracción de lo que ocuparía repetir
+       cada nombre de candidato y organización en cada fila. */
+    const { candidatos, organizaciones, provincias, cantones } = j;
+    RESULTADOS.registros = {};
+    for (const dig in j.registros) {
+      RESULTADOS.registros[dig] = j.registros[dig].map(([p, c, ca, o, v]) => ({
+        provK: provincias[p],
+        cantK: cantones[c],
+        candidato: candidatos[ca],
+        op: organizaciones[o],
+        votos: v
+      }));
+    }
+    RESULTADOS.anio = j.anio;
+    RESULTADOS.etiquetas = j.etiquetas || {};
+    RESULTADOS.disponible = true;
+    return true;
+  } catch (e) {
+    console.warn('[Dashboard] resultados electorales no disponibles:', e);
+    RESULTADOS.disponible = false;
+    return false;
+  }
+}
+
+/**
+ * Suma los votos de cada candidato dentro del territorio filtrado.
+ *
+ * Devuelve las candidaturas ordenadas de mayor a menor, con su posición ya
+ * asignada (posición 1 = más votado), el total de votos del ámbito y cuántas
+ * elecciones distintas se están sumando. Ese último dato importa: fuera de un
+ * ámbito de elección único (un cantón para alcalde, una provincia para
+ * prefecto) el primer puesto no es un "ganador" sino el más votado del
+ * conjunto, y la interfaz debe decirlo.
+ */
+function agregarResultados(dignidad, provK, cantK) {
+  const regs = (RESULTADOS.registros || {})[dignidad] || [];
+  const acum = new Map();
+  const ambitos = new Set();
+  let total = 0;
+
+  regs.forEach(r => {
+    if (provK && r.provK !== provK) return;
+    if (cantK && r.cantK !== cantK) return;
+
+    /* El ámbito de elección depende de la dignidad: los alcaldes se eligen
+       por cantón y los prefectos por provincia. */
+    ambitos.add(dignidad === 'ALCALDES' ? r.provK + '|' + r.cantK : r.provK);
+
+    const clave = r.candidato + '\u0000' + r.op;
+    if (!acum.has(clave)) {
+      acum.set(clave, { candidato: r.candidato, op: r.op, votos: 0 });
+    }
+    acum.get(clave).votos += r.votos;
+    total += r.votos;
+  });
+
+  const filas = [...acum.values()].sort((a, b) =>
+    b.votos - a.votos || a.candidato.localeCompare(b.candidato, 'es'));
+  filas.forEach((f, i) => {
+    f.posicion = i + 1;
+    f.pct = total ? (f.votos * 100 / total) : 0;
+  });
+
+  return {
+    filas,
+    total,
+    elecciones: ambitos.size,
+    ganador: filas[0] || null,
+    /* Un único ámbito de elección: el primer puesto sí es el ganador. */
+    unica: ambitos.size === 1
+  };
 }
 
 

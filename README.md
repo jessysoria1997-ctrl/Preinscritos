@@ -80,10 +80,11 @@ CARPETA_ELECTORAL/
 │   ├── charts.js           Los cuatro gráficos
 │   └── app.js              Filtros, KPIs, tabla, exportaciones
 ├── data/
-│   ├── provincias.geojson  24 provincias + zona no delimitada  (356 KB)
-│   ├── cantones.geojson    224 cantones                        (822 KB)
-│   ├── parroquias.geojson  1.040 parroquias                    (1,7 MB)
-│   └── preinscritos.xlsx   Base de preinscritos                (119 KB)
+│   ├── provincias.geojson    24 provincias + zona no delimitada (356 KB)
+│   ├── cantones.geojson      224 cantones                       (822 KB)
+│   ├── parroquias.geojson    1.040 parroquias                   (1,7 MB)
+│   ├── preinscritos.xlsx     Base de preinscritos               (119 KB)
+│   └── resultados2023.json   Resultados electorales 2023        (138 KB)
 └── assets/
     └── logo.svg            Logo (reemplazable)
 ```
@@ -104,6 +105,7 @@ Todo va dentro de la carpeta `data/`. Copia ahí tus archivos desde
 | `data/cantones.geojson` | Sí | Capa cantonal |
 | `data/parroquias.geojson` | No | Capa parroquial (se carga en segundo plano) |
 | `data/preinscritos.xlsx` | No* | Base de preinscritos |
+| `data/resultados2023.json` | No | Resultados electorales de 2023 |
 
 \* Si no hay Excel, la aplicación arranca en **modo demostración** con datos
 ficticios y muestra una etiqueta amarilla en el encabezado. La etiqueta
@@ -121,9 +123,7 @@ archivos: {
 },
 ```
 
-También puedes cargar un Excel distinto sin tocar el código: usa el botón
-**Cargar otro Excel** del panel lateral. Es útil para probar bases nuevas
-antes de dejarlas fijas.
+Para cambiar de base, sustituye el archivo en `data/` y recarga.
 
 ---
 
@@ -309,6 +309,66 @@ que sea el comportamiento por defecto, cambia `contexto: false` a `true` en
 
 ---
 
+## 6c · Resultados electorales 2023
+
+Bajo el mapa aparece el bloque **Resultados electorales 2023**, con el
+candidato ganador y la tabla completa de candidaturas ordenada de mayor a
+menor votación. Se actualiza con los mismos filtros que el resto del tablero:
+dignidad, provincia y cantón.
+
+### De dónde salen
+
+Del archivo `SECCIONALES_ALCALDE.csv` que entregaste (en realidad separado por
+tabuladores, no por comas). Son 53 MB con cinco años: 2004, 2009, 2014, 2019 y
+2023. **El filtrado a 2023 se hace al preparar los datos**, no en el
+navegador: `data/resultados2023.json` contiene únicamente ese año, así que
+ningún otro puede aparecer por error.
+
+Del original solo se conserva lo que el tablero necesita —votos de cada
+candidatura agregados por cantón—, y de 53 MB se pasa a 138 KB.
+
+Para regenerarlo tras actualizar la base:
+
+```bash
+python preparar_resultados.py
+```
+
+El script vive fuera de la carpeta del proyecto; ajusta la ruta `ORIGEN` si tu
+archivo está en otro sitio. Las variables que usa son las que indicaste:
+`DIGNIDAD_NOMBRE`, `OP_NOMBRE`, `CANDIDATO_NOMBRE` y `CANDIDATO_VOTOS`.
+
+La homologación `PREFECTO Y VICEPREFECTO → Prefecto` y
+`ALCALDE MUNICIPAL → Alcalde` se aplica solo a la salida; el archivo original
+no se toca.
+
+### Ganador frente a más votado
+
+Cuando el filtro corresponde a **una sola elección** —un cantón para alcalde,
+una provincia para prefecto— el primer puesto es el ganador y así se rotula.
+
+Cuando el ámbito abarca varias elecciones —Guayas entera con dignidad Alcalde
+son 25 carreras municipales distintas— sumar los votos da el candidato **más
+votado del conjunto**, que no es lo mismo que un ganador. En ese caso el
+bloque cambia el rótulo y el subtítulo indica cuántas elecciones se están
+sumando. Es la diferencia entre un dato correcto y uno que induce a error en
+una presentación.
+
+### Cobertura
+
+Los 221 cantones del país tuvieron elección en 2023 y todos cruzan con la
+cartografía. Sin resultados quedan solo las tres zonas no delimitadas y
+Sevilla Don Bosco, creado después; en esos casos el bloque muestra un mensaje
+claro en lugar de quedarse en blanco.
+
+### Nota sobre el nivel parroquial
+
+El original llega hasta parroquia, pero el tablero no tiene filtro parroquial
+—la parroquia es una capa del mapa, no un selector—, así que los datos se
+agregan hasta cantón. Si más adelante añades un selector de parroquia, cambia
+`groupby([...])` en `preparar_resultados.py` para incluir `PARROQUIA_NOMBRE`.
+
+---
+
 ## 7 · Cómo cambiar los colores
 
 Hay dos escalas, una por dignidad. El acento de toda la interfaz cambia con
@@ -374,9 +434,8 @@ se descarga como PNG.
 
 ## 9 · Qué hace cada parte
 
-**Panel lateral.** Dignidad, provincia, cantón, limpiar filtros, exportaciones
-y carga de Excel. El selector de cantón está deshabilitado hasta que elijas
-una provincia.
+**Panel lateral.** Dignidad, provincia, cantón y limpiar filtros. El selector
+de cantón está deshabilitado hasta que elijas una provincia.
 
 **Mapa.** Zoom, escala, pantalla completa, control de capas, volver a Ecuador,
 volver a la provincia y leyenda dinámica. Al pasar el cursor sobre un
@@ -403,11 +462,12 @@ sin ese campo, la métrica desaparece sola y el resto sigue igual.
 *Preinscritos* (una fila por persona, con lista y organización política).
 Ambas con búsqueda, orden por columna y paginación.
 
-**Exportaciones.** Excel y CSV descargan exactamente lo que muestra la tabla
-con los filtros puestos. El CSV lleva BOM para que Excel en Windows respete
-los acentos. *Descargar mapa* genera un PNG con la coropleta, la leyenda, el
-territorio seleccionado y una cartela con tu marca; se dibuja desde la
-geometría, así que nunca falla por permisos del mapa base.
+**Exportaciones y carga manual de Excel.** Los botones *Excel*, *CSV* y
+*Descargar mapa*, y la zona para arrastrar otro Excel, se retiraron del panel
+lateral a petición. El código sigue ahí y funciona: para reponerlos hay que
+devolver los botones a `index.html` y sus `addEventListener` en
+`cablearInterfaz()` (`js/app.js`). Los comentarios del propio archivo lo
+indican en el sitio exacto.
 
 ---
 
@@ -422,7 +482,8 @@ dentro de `data/`.
 
 **Un territorio sale gris aunque tiene preinscritos.**
 El nombre no coincide entre el Excel y el GeoJSON. Añade la equivalencia en
-`aliasCanton` (§5). El recuadro naranja del panel lateral te dice cuál es.
+`aliasCanton` (§5). Para saber cuál es, abre la consola del navegador (F12):
+al arrancar se registra la lista de registros sin geometría.
 
 **Sustituí una capa y el mapa quedó vacío.**
 Lo más probable es que esté en UTM y no en WGS84. Reproyéctala (§5).

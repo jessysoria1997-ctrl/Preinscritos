@@ -224,6 +224,10 @@ select option{background:var(--ink-800);color:var(--text)}
 .export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .export-grid .ancho{grid-column:1 / -1}
 
+/* Estilos de los controles retirados del panel lateral (exportación y carga
+   de Excel). Se conservan para que reponerlos sea solo cuestión de volver a
+   añadir el HTML. */
+
 /* Zona de carga de archivo */
 .dropzone{
   display:flex;flex-direction:column;align-items:center;gap:3px;
@@ -434,6 +438,64 @@ select option{background:var(--ink-800);color:var(--text)}
   color:var(--ink-900);font-weight:600}
 .paginacion button:disabled{opacity:.3;cursor:not-allowed}
 .pg-sep{color:var(--muted);padding:0 2px}
+
+/* ── RESULTADOS ELECTORALES 2023 ─────────────────────────────────────────
+   Bloque nuevo construido con los mismos tokens que el resto del tablero:
+   no introduce colores ni tipografías propias. */
+.bloque-resultados{padding:16px 18px 12px}
+.res-sello{
+  font-family:var(--f-mono);font-size:10px;letter-spacing:.13em;
+  text-transform:uppercase;padding:5px 10px;border-radius:99px;
+  background:color-mix(in srgb, var(--acento) 13%, transparent);
+  color:var(--acento);
+  border:1px solid color-mix(in srgb, var(--acento) 38%, transparent);
+  transition:color .4s, background .4s, border-color .4s;white-space:nowrap;
+}
+.res-cuerpo{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+
+.res-ganador{
+  padding:16px 18px;border-radius:var(--radio-sm);
+  background:var(--ink-850);border:1px solid var(--line-soft);
+  position:relative;overflow:hidden;
+}
+.res-ganador::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--acento);transition:background .4s;
+}
+.res-nombre{
+  font-family:var(--f-display);font-weight:700;font-size:19px;line-height:1.25;
+  letter-spacing:-.01em;margin-top:6px;
+}
+.res-op{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45}
+.res-cifras{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;
+  margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-soft);
+}
+.res-cifras > div:first-child{grid-column:1 / -1}
+.res-votos{
+  font-family:var(--f-display);font-weight:800;font-size:30px;line-height:1.15;
+  letter-spacing:-.025em;color:var(--acento);font-variant-numeric:tabular-nums;
+  margin-top:2px;transition:color .4s;
+}
+
+.res-tabla{display:flex;flex-direction:column;min-width:0}
+.res-scroll{max-height:328px;overflow-y:auto}
+.res-scroll .res-pos{width:64px}
+.res-scroll td.res-pos{font-weight:600;color:var(--muted)}
+.res-scroll tr.res-primero td{background:color-mix(in srgb, var(--acento) 9%, transparent)}
+.res-scroll tr.res-primero td.res-pos,
+.res-scroll tr.res-primero td.fuerte{color:var(--acento)}
+.res-vacio{text-align:center;padding:38px 12px !important;color:var(--muted)}
+
+@media (max-width:1180px){
+  .res-cuerpo{grid-template-columns:1fr}
+  .res-cifras{grid-template-columns:repeat(3,1fr)}
+  .res-cifras > div:first-child{grid-column:auto}
+}
+@media (max-width:520px){
+  .res-cifras{grid-template-columns:1fr 1fr}
+  .res-cifras > div:first-child{grid-column:1 / -1}
+}
 
 /* ── LEAFLET: AJUSTES ────────────────────────────────────────────────────── */
 .leaflet-container{font-family:var(--f-texto);background:#EEF2F6}

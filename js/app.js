@@ -46,6 +46,10 @@ async function arrancar() {
     mostrarCarga(true, 'Cargando capas geográficas y base de preinscritos…');
     await inicializarDatos();
 
+    /* Base de resultados: pequeña y opcional. Si falta, el tablero funciona
+       igual y el bloque simplemente no se muestra. */
+    await cargarResultados();
+
     inicializarMapa();
     MAPA.onSeleccion = manejarSeleccionMapa;
 
@@ -108,15 +112,12 @@ function aplicarMarca() {
 function avisosIniciales() {
   q('#etiqueta-demo').hidden = !DATOS.modoDemo;
 
-  const chip = q('#aviso-cruce');
+  /* El aviso de registros sin geometría vivía en el panel lateral, que ya no
+     lo incluye. Se deja en la consola para no perder el dato. */
   if (DATOS.sinGeometria.length) {
     const n = DATOS.registros.filter(r => !r.conGeometria).length;
-    chip.hidden = false;
-    chip.querySelector('b').textContent = fmtNum(n);
-    chip.querySelector('span').textContent = DATOS.sinGeometria.slice(0, 3).join(' · ') +
-      (DATOS.sinGeometria.length > 3 ? ` y ${DATOS.sinGeometria.length - 3} más` : '');
-  } else {
-    chip.hidden = true;
+    console.info(`[Dashboard] ${n} registro(s) sin geometría: ` +
+                 DATOS.sinGeometria.join(' · '));
   }
 }
 
@@ -166,17 +167,6 @@ function cablearInterfaz() {
     ESTADO.pagina = 1;
     actualizarTabla();
   });
-
-  /* Exportaciones */
-  q('#btn-excel').addEventListener('click', exportarExcel);
-  q('#btn-csv').addEventListener('click', exportarCSV);
-  q('#btn-mapa').addEventListener('click', () => {
-    try { descargarMapaPNG(); avisar('Mapa descargado como PNG'); }
-    catch (e) { avisar('No fue posible generar la imagen del mapa', true); }
-  });
-
-  /* Carga manual de Excel */
-  q('#input-excel').addEventListener('change', cargarExcelManual);
 
   /* Panel lateral en pantallas pequeñas */
   q('#btn-panel').addEventListener('click', () => {
@@ -324,6 +314,7 @@ function render(opts = {}) {
       actualizarPanelTerritorial();
       actualizarRuta();
       actualizarTabla();
+      actualizarResultados();
       actualizarGraficos(ESTADO, VISTA.agregado, VISTA.registros);
     } catch (e) {
       mostrarError(e.message, e);
@@ -659,6 +650,11 @@ function construirPaginacion(actual, total) {
 
 /* ============================================================================
    EXPORTACIONES — respetan los filtros y la vista activa
+
+   Los botones Excel, CSV y Descargar mapa se retiraron del panel lateral.
+   Las funciones se conservan intactas: para recuperarlos basta con volver a
+   añadir los botones en index.html y sus tres addEventListener en
+   cablearInterfaz().
    ========================================================================== */
 
 function nombreArchivo(ext) {
@@ -716,6 +712,9 @@ function exportarCSV() {
 
 /* ============================================================================
    CARGA MANUAL DE EXCEL
+
+   La zona para arrastrar un Excel también salió del panel lateral. La función
+   sigue disponible si se quiere reponer ese control más adelante.
    ========================================================================== */
 
 function cargarExcelManual(e) {
@@ -742,6 +741,82 @@ function cargarExcelManual(e) {
   };
   lector.onerror = () => { mostrarCarga(false); mostrarError('No se pudo leer el archivo.'); };
   lector.readAsArrayBuffer(file);
+}
+
+
+/* ============================================================================
+   RESULTADOS ELECTORALES 2023
+   Responde a los mismos filtros que el resto del tablero: dignidad,
+   provincia y cantón.
+   ========================================================================== */
+
+function actualizarResultados() {
+  const seccion = q('#bloque-resultados');
+  if (!seccion) return;
+
+  if (!RESULTADOS.disponible) { seccion.hidden = true; return; }
+  seccion.hidden = false;
+
+  const dig = CONFIG.dignidades.find(d => d.id === ESTADO.dignidad);
+  const etiquetaDig = RESULTADOS.etiquetas[ESTADO.dignidad] || dig.etiqueta;
+
+  /* El cantón solo acota cuando el análisis es cantonal; en análisis
+     provincial la carrera de prefecto abarca toda la provincia. */
+  const agg = agregarResultados(ESTADO.dignidad, ESTADO.provK, ESTADO.cantK);
+
+  q('#res-anio').textContent = RESULTADOS.anio;
+  q('#res-dignidad').textContent = etiquetaDig;
+  q('#res-sub').textContent = subtituloResultados(agg, etiquetaDig);
+
+  /* Fuera de un ámbito de elección único, el primer puesto no es un ganador
+     sino el más votado del conjunto: la etiqueta lo dice. */
+  q('#res-titulo-ganador').textContent = agg.unica
+    ? 'Candidato ganador' : 'Candidato más votado';
+  q('#res-sello').textContent = agg.unica ? 'Elección ' + RESULTADOS.anio
+                                          : 'Agregado ' + RESULTADOS.anio;
+
+  const g = agg.ganador;
+  q('#res-nombre').textContent = g ? tituloCase(g.candidato) : '—';
+  q('#res-op').textContent = g ? tituloCase(g.op) : 'Sin resultados para este territorio';
+  q('#res-votos').textContent = g ? fmtNum(g.votos) : '—';
+  q('#res-pct').textContent = g ? fmtPct(g.pct) : '—';
+
+  const cuerpo = q('#res-cuerpo-tabla');
+  if (!agg.filas.length) {
+    cuerpo.innerHTML =
+      `<tr><td colspan="5" class="res-vacio">
+         No hay resultados de ${RESULTADOS.anio} para el territorio seleccionado.
+       </td></tr>`;
+    q('#res-conteo').textContent = 'Sin candidaturas registradas';
+    return;
+  }
+
+  cuerpo.innerHTML = agg.filas.map(f => `
+    <tr class="${f.posicion === 1 ? 'res-primero' : ''}">
+      <td class="num res-pos">${f.posicion}</td>
+      <td class="fuerte">${escaparHTML(tituloCase(f.candidato))}</td>
+      <td>${escaparHTML(tituloCase(f.op))}</td>
+      <td class="num fuerte">${fmtNum(f.votos)}</td>
+      <td class="num">${fmtPct(f.pct)}</td>
+    </tr>`).join('');
+
+  q('#res-conteo').innerHTML =
+    `<b>${fmtNum(agg.filas.length)}</b> candidaturas · ` +
+    `<b>${fmtNum(agg.total)}</b> votos válidos`;
+}
+
+/** Explica qué ámbito territorial se está sumando. */
+function subtituloResultados(agg, etiquetaDig) {
+  const territorio = etiquetaTerritorio();
+  if (!agg.filas.length) return `${etiquetaDig} · ${territorio}`;
+
+  if (agg.unica) {
+    return `${etiquetaDig} · ${territorio} · ${agg.filas.length} candidaturas`;
+  }
+  const ambito = ESTADO.dignidad === 'ALCALDES'
+    ? `${fmtNum(agg.elecciones)} elecciones cantonales`
+    : `${fmtNum(agg.elecciones)} elecciones provinciales`;
+  return `${etiquetaDig} · ${territorio} · votos sumados de ${ambito}`;
 }
 
 
