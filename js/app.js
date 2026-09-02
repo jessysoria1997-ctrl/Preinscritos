@@ -433,14 +433,10 @@ function actualizarPanelTerritorial() {
 
   if (fila) {
     q('#pt-preinscritos').textContent = fmtNum(fila.valor);
-    q('#pt-ranking').textContent = fila.ranking ? '#' + fila.ranking
-      : (fila.agrupado ? `${fila.agrupado} cantones` : '—');
     q('#pt-barra').style.width = Math.min(100, fila.pct * 3.2).toFixed(1) + '%';
     q('#panel-territorial').classList.remove('vacio');
   } else {
-    const nTerr = VISTA.agregado.filas.length;
     q('#pt-preinscritos').textContent = fmtNum(total);
-    q('#pt-ranking').textContent = `${nTerr} territorios`;
     q('#pt-barra').style.width = '100%';
     q('#panel-territorial').classList.add('vacio');
   }
