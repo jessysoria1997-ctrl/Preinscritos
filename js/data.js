@@ -11,7 +11,7 @@ const CONFIG = {
   /* Versión del tablero. Aparece al pie del panel lateral y en la consola
      del navegador: sirve para comprobar de un vistazo que no se está
      ejecutando una copia antigua guardada en la caché.                    */
-  version: '1.7',
+  version: '1.8',
 
   /* ── ✏️ EDITAR · MARCA ───────────────────────────────────────────────────
      Nombre de tu consultora, títulos del encabezado y logo.               */
@@ -34,7 +34,10 @@ const CONFIG = {
     /* Resultados de la elección de 2023, ya agregados por cantón.
        Se genera con preparar_resultados.py a partir del TSV original.
        Si el archivo no está, el tablero funciona igual sin ese bloque.   */
-    resultados: 'data/resultados2023.json'
+    resultados: 'data/resultados2023.json',
+    /* Electores por provincia y cantón, del distributivo de recintos.
+       Se genera con preparar_electores.py.                              */
+    electores:  'data/electores.json'
   },
 
   /* ── ✏️ EDITAR · PROPIEDADES DEL GEOJSON ─────────────────────────────────
@@ -653,8 +656,11 @@ function agregar(dignidad, nivel, filtro = {}) {
       ? TERRITORIO.porProvK.get(f.provK)
       : TERRITORIO.porCantK.get(f.provK + '|' + f.key);
     f.poblacion = f.geo ? (f.geo.poblacion || 0) : 0;
-    /* Densidad de preinscritos: normaliza territorios de tamaño muy distinto. */
-    f.porCienMil = f.poblacion ? (f.valor * 100000 / f.poblacion) : null;
+    f.electores = f.geo ? (f.geo.electores || 0) : 0;
+    /* Densidad de preinscritos: normaliza territorios de tamaño muy distinto.
+       La base es el padrón electoral; si faltara, se recurre a la población. */
+    const base = f.electores || f.poblacion;
+    f.porCienMil = base ? (f.valor * 100000 / base) : null;
   });
   filas.sort((a, b) => b.valor - a.valor || a.nombre.localeCompare(b.nombre, 'es'));
   filas.forEach((f, i) => f.ranking = i + 1);
@@ -731,6 +737,40 @@ function colorDe(valor, clases, dignidad) {
   const idx = Math.min(p.rampa.length - 1,
     Math.round(i * (p.rampa.length - 1) / Math.max(n - 1, 1)));
   return p.rampa[idx];
+}
+
+
+/* ============================================================================
+   ELECTORES
+   Sustituye al dato de población que traía la capa parroquial, que era del
+   censo de 2010. El padrón viene del distributivo de recintos electorales.
+   ========================================================================== */
+
+const ELECTORES = { disponible: false, total: 0, provincias: {}, cantones: {} };
+
+/** Carga los electores y los reparte sobre el índice territorial. */
+async function cargarElectores() {
+  try {
+    const r = await fetch(CONFIG.archivos.electores, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    ELECTORES.total = j.total || 0;
+    ELECTORES.provincias = j.provincias || {};
+    ELECTORES.cantones = j.cantones || {};
+    ELECTORES.disponible = true;
+
+    /* Se anota en cada territorio junto a la población, sin sustituirla:
+       así el dato del censo sigue disponible si alguna vez hace falta. */
+    TERRITORIO.provincias.forEach(p => { p.electores = ELECTORES.provincias[p.key] || 0; });
+    TERRITORIO.cantones.forEach(c => {
+      c.electores = ELECTORES.cantones[c.provK + '|' + c.key] || 0;
+    });
+    return true;
+  } catch (e) {
+    console.warn('[Dashboard] electores no disponibles:', e);
+    ELECTORES.disponible = false;
+    return false;
+  }
 }
 
 

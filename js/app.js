@@ -49,6 +49,7 @@ async function arrancar() {
     /* Base de resultados: pequeña y opcional. Si falta, el tablero funciona
        igual y el bloque simplemente no se muestra. */
     await cargarResultados();
+    await cargarElectores();
 
     inicializarMapa();
     MAPA.onSeleccion = manejarSeleccionMapa;
@@ -418,7 +419,8 @@ function actualizarPanelTerritorial() {
     const v = sub.reduce((a, f) => a + f.valor, 0);
     const p = TERRITORIO.porProvK.get(ESTADO.provK) || {};
     fila = { nombre: p.nombre, valor: v, pct: total ? v * 100 / total : 0,
-             ranking: null, agrupado: sub.length, poblacion: p.poblacion || 0 };
+             ranking: null, agrupado: sub.length,
+             poblacion: p.poblacion || 0, electores: p.electores || 0 };
   }
 
   const p = ESTADO.provK ? tituloCase((TERRITORIO.porProvK.get(ESTADO.provK) || {}).nombre) : '—';
@@ -431,7 +433,6 @@ function actualizarPanelTerritorial() {
 
   if (fila) {
     q('#pt-preinscritos').textContent = fmtNum(fila.valor);
-    q('#pt-participacion').textContent = fmtPct(fila.pct);
     q('#pt-ranking').textContent = fila.ranking ? '#' + fila.ranking
       : (fila.agrupado ? `${fila.agrupado} cantones` : '—');
     q('#pt-barra').style.width = Math.min(100, fila.pct * 3.2).toFixed(1) + '%';
@@ -439,21 +440,24 @@ function actualizarPanelTerritorial() {
   } else {
     const nTerr = VISTA.agregado.filas.length;
     q('#pt-preinscritos').textContent = fmtNum(total);
-    q('#pt-participacion').textContent = '100,0 %';
     q('#pt-ranking').textContent = `${nTerr} territorios`;
     q('#pt-barra').style.width = '100%';
     q('#panel-territorial').classList.add('vacio');
   }
 
-  /* Densidad: solo si la cartografía trae población. */
-  const poblacion = fila ? (fila.poblacion || 0)
-    : VISTA.agregado.filas.reduce((a, f) => a + (f.poblacion || 0), 0);
+  /* Electores del territorio filtrado. Sin filtro se usa el total nacional
+     del distributivo, que incluye los cantones sin geometría en el mapa. */
+  let padron;
+  if (fila) padron = fila.electores || 0;
+  else if (ELECTORES.disponible) padron = ELECTORES.total;
+  else padron = VISTA.agregado.filas.reduce((a, f) => a + (f.electores || 0), 0);
+
   const valorRef = fila ? fila.valor : total;
   const fd = q('#pt-fila-densidad');
-  if (poblacion > 0) {
+  if (padron > 0) {
     fd.hidden = false;
-    q('#pt-poblacion').textContent = fmtNum(Math.round(poblacion));
-    q('#pt-densidad').textContent = (valorRef * 100000 / poblacion)
+    q('#pt-poblacion').textContent = fmtNum(Math.round(padron));
+    q('#pt-densidad').textContent = (valorRef * 100000 / padron)
       .toLocaleString('es-EC', { maximumFractionDigits: 1 });
   } else {
     fd.hidden = true;

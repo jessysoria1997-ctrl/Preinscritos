@@ -220,7 +220,7 @@ function tooltipHTML(feature, nivel, dato, estado) {
         <div><span>Participación</span><b>${fmtPct(pct)}</b></div>
         <div><span>Ranking</span><b>${rank === '—' ? '—' : '#' + rank}</b></div>
         ${dens !== null
-          ? `<div><span>Por 100 mil hab.</span><b>${dens.toLocaleString('es-EC',
+          ? `<div><span>Por 100 mil electores</span><b>${dens.toLocaleString('es-EC',
               { maximumFractionDigits: 1 })}</b></div>` : ''}
       </div>
       <div class="tt-pie">

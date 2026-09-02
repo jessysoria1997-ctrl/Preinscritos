@@ -450,13 +450,25 @@ se enfoca; al volver a hacer clic sobre el mismo, se deselecciona.
 › Parroquia) muestra en qué nivel estás y sirve para subir de nivel con un
 clic. El cuarto tramo indica cuántas parroquias tiene el cantón enfocado.
 
-**Densidad territorial.** Como tus capas traen la población por territorio, el
-tooltip y el panel de análisis muestran también *preinscritos por cada 100.000
-habitantes*. Es la métrica que permite comparar territorios de tamaño muy
-distinto: Guayaquil con 8 preinscritos sobre 2,35 millones de habitantes no es
-lo mismo que un cantón pequeño con 8 sobre 5.000. La población proviene del
-censo incluido en la cartografía del INEC; si sustituyes las capas por otras
-sin ese campo, la métrica desaparece sola y el resto sigue igual.
+**Electores.** El panel de análisis y el tooltip del mapa muestran el padrón
+electoral del territorio y los *preinscritos por cada 100.000 electores*. Esa
+métrica permite comparar territorios de tamaño muy distinto: 8 preinscritos
+sobre los 2.019.614 electores de Guayaquil no significan lo mismo que 8 en un
+cantón de 5.000.
+
+El dato sale de `data/electores.json`, generado desde el distributivo de
+recintos electorales:
+
+```bash
+python preparar_electores.py
+```
+
+Suma la columna `NUMERO ELECTORES` por provincia y por cantón: 13.330.679
+electores en 4.399 recintos. Antes este indicador mostraba la población del
+censo de 2010 que venía en la capa parroquial, que estaba un 14,5 % por debajo
+del censo de 2022 y desigualmente repartida. El campo de población sigue
+guardado en el índice territorial por si alguna vez hace falta; simplemente ya
+no se muestra.
 
 **Tabla.** Dos vistas: *Territorios* (agregado con porcentaje y ranking) y
 *Preinscritos* (una fila por persona, con lista y organización política).
